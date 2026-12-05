@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>反应工坊 · 物理模拟版</title>
+<style>
+:root{
+  --panel:rgba(24,36,62,.62);
+  --border:rgba(100,150,255,.18);
+  --accent:#5b9dff;
+  --text:#dce8fa;
+  --dim:#7a8fb0;
+  --ok:#4ade80;
+  --bad:#ff6b6b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;background:#070b14;
+  background-image:
+    radial-gradient(circle at 50% -8%, rgba(55,110,255,.24), transparent 52%),
+    radial-gradient(circle at 92% 108%, rgba(140,60,255,.13), transparent 45%),
+    linear-gradient(rgba(90,140,220,.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90,140,220,.03) 1px, transparent 1px);
+  background-size:auto,auto,40px 40px,40px 40px;
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+  display:flex;justify-content:center;padding:12px 12px 28px;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;touch-action:manipulation}
+.app{width:100%;max-width:440px;display:flex;flex-direction:column;gap:9px}
+
+/* 顶栏 */
+.topbar{display:flex;justify-content:space-between;padding:0 4px}
+.stat{display:flex;flex-direction:column;gap:1px}
+.stat span{font-size:9px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+.stat b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;color:#eaf2ff}
+.stat.center{align-items:center}
+.stat.right{align-items:flex-end}
+
+/* 目标 */
+.target{
+  position:relative;text-align:center;padding:10px 14px 11px;border-radius:15px;
+  background:linear-gradient(180deg,rgba(60,110,200,.16),rgba(60,110,200,.03));
+  border:1px solid rgba(90,150,255,.22);
+  box-shadow:inset 0 1px 0 rgba(150,200,255,.1);overflow:hidden;
+}
+.target::before{
+  content:'';position:absolute;inset:-40% -20% auto;height:100%;
+  background:radial-gradient(ellipse at 50% 0%, rgba(90,160,255,.16), transparent 65%);
+  pointer-events:none;
+}
+.t-label{font-size:9px;letter-spacing:.32em;color:#6c85a8;text-transform:uppercase;margin-bottom:2px}
+.t-formula{font-size:28px;font-weight:800;line-height:1.12;color:#8ec5ff;text-shadow:0 0 24px rgba(80,160,255,.55)}
+.t-name{font-size:11px;color:#8ea8cc;letter-spacing:.12em;margin-top:1px}
+.t-done{display:inline-block;margin-top:4px;font-size:9px;letter-spacing:.1em;color:var(--ok);
+  border:1px solid rgba(74,222,128,.4);padding:1px 9px;border-radius:20px;background:rgba(74,222,128,.1)}
+
+/* 烧瓶 canvas */
+.flask-wrap{position:relative;border-radius:14px 14px 40px 40px;overflow:hidden;
+  box-shadow:0 0 34px -12px rgba(70,140,255,.6);transition:box-shadow .3s}
+.flask-wrap.hot{box-shadow:0 0 46px -8px rgba(255,120,60,.7)}
+.flask-wrap.cold{box-shadow:0 0 46px -8px rgba(80,180,255,.7)}
+canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+canvas.grabbing{cursor:grabbing}
+
+/* 温度条 */
+.tempbar{display:flex;align-items:center;gap:8px;padding:0 2px}
+.temp-track{flex:1;height:10px;border-radius:6px;background:rgba(20,32,54,.9);
+  border:1px solid rgba(90,140,220,.16);overflow:hidden;position:relative}
+.temp-fill{height:100%;width:20%;border-radius:6px;transition:width .18s linear;background:#4fd1ff}
+.temp-val{font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;color:#cfe0f8;min-width:52px;text-align:right}
+.temp-val small{font-weight:600;color:var(--dim);font-size:9px}
+
+/* 温度控制 */
+.temp-ctrl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.t-btn{padding:8px 2px;border-radius:10px;border:1px solid var(--border);background:var(--panel);
+  display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:#8fa6c6;
+  letter-spacing:.04em;transition:.15s}
+.t-btn .ico{font-size:14px;line-height:1}
+.t-btn:hover{background:rgba(50,85,150,.55);color:#cfe0f8}
+.t-btn.on{background:linear-gradient(180deg,rgba(70,130,240,.45),rgba(40,80,170,.45));
+  border-color:var(--accent);color:#fff;box-shadow:0 0 16px -6px var(--accent)}
+.t-btn:active{transform:scale(.94)}
+.t-btn.cooldown{opacity:.45;pointer-events:none}
+
+/* 操作 */
+.acts{display:flex;gap:7px}
+.acts button{padding:11px 8px;border-radius:12px;border:1px solid var(--border);
+  background:var(--panel);color:#b8cdea;font-size:12px;font-weight:700;letter-spacing:.05em;transition:.15s}
+.acts button:hover{background:rgba(55,95,170,.55);color:#fff}
+.acts button:active{transform:scale(.96)}
+.react-btn{flex:2!important;background:linear-gradient(180deg,#4d8bff,#2c5fd4)!important;
+  border-color:transparent!important;color:#fff!important;
+  box-shadow:0 8px 22px -10px #3d7bff,inset 0 1px 0 rgba(255,255,255,.2)}
+.acts .sm{flex:1}
+
+/* 方程式 */
+.eq{text-align:center;font-size:11.5px;letter-spacing:.03em;color:#6c85a8;
+  padding:6px 10px;border-radius:10px;background:rgba(16,26,46,.5);
+  border:1px solid rgba(90,140,220,.1);min-height:32px;display:flex;align-items:center;
+  justify-content:center;transition:.2s;font-weight:600}
+.eq.flash{color:#7dffb8;border-color:rgba(74,222,128,.4);background:rgba(30,80,60,.35);
+  box-shadow:0 0 24px -6px rgba(60,255,150,.4)}
+.eq.fail{color:#ff9d9d;border-color:rgba(255,100,100,.35);background:rgba(80,26,26,.35)}
+
+/* 物质库 */
+.lib{border-radius:14px;border:1px solid var(--border);background:rgba(16,24,42,.5);padding:9px}
+.lib-head{display:flex;justify-content:space-between;align-items:center;font-size:10px;
+  letter-spacing:.2em;color:#63799a;text-transform:uppercase;margin-bottom:7px;padding:0 2px}
+.lib-head b{color:#9ab4d8;font-size:11px;letter-spacing:0}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.sub-btn{position:relative;padding:7px 2px 6px;border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--c) 26%,rgba(90,140,220,.14));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,rgba(22,34,58,.7)),rgba(14,22,40,.7));
+  display:flex;flex-direction:column;align-items:center;gap:1px;transition:.14s;overflow:hidden}
+.sub-btn:hover{border-color:var(--c);transform:translateY(-2px);box-shadow:0 6px 16px -8px var(--c)}
+.sub-btn:active{transform:scale(.93)}
+.sub-btn.is-new{animation:newGlow 1.4s ease-out}
+@keyframes newGlow{
+  0%{box-shadow:0 0 0 0 rgba(120,255,190,.8)}
+  70%{box-shadow:0 0 22px 6px rgba(120,255,190,0)}
+  100%{box-shadow:0 0 0 0 rgba(120,255,190,0)}
+}
+.sub-f{font-size:13px;font-weight:800;color:var(--c);line-height:1.15}
+.sub-n{font-size:8.5px;color:#7d93b5;letter-spacing:.02em;white-space:nowrap}
+
+/* Toast */
+.toast{position:fixed;top:12px;left:50%;z-index:90;transform:translate(-50%,-24px);
+  opacity:0;pointer-events:none;padding:9px 18px;border-radius:12px;
+  background:rgba(10,18,34,.94);border:1px solid rgba(90,150,255,.35);
+  box-shadow:0 12px 36px -10px rgba(0,0,0,.9);
+  transition:.26s cubic-bezier(.34,1.3,.64,1);text-align:center;max-width:90vw}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.toast .t1{font-size:12.5px;font-weight:800;color:#cfe4ff;letter-spacing:.03em}
+.toast .t2{font-size:10.5px;color:#8fa6c6;margin-top:2px;letter-spacing:.03em}
+.toast.ok{border-color:rgba(74,222,128,.55);box-shadow:0 12px 36px -10px rgba(0,0,0,.9),0 0 26px -8px rgba(74,222,128,.7)}
+.toast.ok .t1{color:#7dffb8}
+.toast.bad{border-color:rgba(255,107,107,.5)}
+.toast.bad .t1{color:#ff9d9d}
+.toast.hint{border-color:rgba(255,217,61,.55)}
+.toast.hint .t1{color:#ffd93d}
+
+/* 结算 */
+.overlay{position:fixed;inset:0;z-index:100;background:rgba(5,8,15,.9);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;opacity:0;
+  pointer-events:none;transition:.3s;padding:20px}
+.overlay.show{opacity:1;pointer-events:auto}
+.panel{text-align:center;padding:30px 40px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(42,74,136,.55),rgba(18,32,60,.75));
+  border:1px solid rgba(110,170,255,.3);box-shadow:0 0 70px rgba(70,140,255,.3);
+  transform:translateY(14px);transition:.35s;max-width:340px}
+.overlay.show .panel{transform:translateY(0)}
+.panel h2{margin:0 0 4px;font-size:21px;color:#9fd0ff;text-shadow:0 0 22px rgba(90,170,255,.6)}
+.panel .sub{font-size:9.5px;color:var(--dim);letter-spacing:.2em;margin-bottom:18px}
+.panel .big{font-size:44px;font-weight:800;color:#7dffb8;line-height:1;
+  text-shadow:0 0 32px rgba(60,255,160,.5);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.panel .meta{font-size:11.5px;color:#8fa6c6;margin-bottom:22px;letter-spacing:.06em}
+.panel button{padding:11px 34px;border-radius:13px;background:linear-gradient(180deg,#4d8bff,#2d63d8);
+  color:#fff;font-size:13.5px;font-weight:700;letter-spacing:.08em;
+  box-shadow:0 10px 26px -10px #3d7bff;transition:.15s}
+.panel button:hover{filter:brightness(1.12);transform:translateY(-2px)}
+.panel button:active{transform:scale(.96)}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <div class="stat"><span>关卡</span><b id="hudLvl">1/8</b></div>
+    <div class="stat center"><span>分数</span><b id="hudScore">0</b></div>
+    <div class="stat right"><span>连击</span><b id="hudCombo">0</b></div>
+  </div>
+
+  <div class="target">
+    <div class="t-label">合成目标</div>
+    <div class="t-formula" id="tFormula">H₂O</div>
+    <div class="t-name" id="tName">水</div>
+    <div id="tDoneWrap"></div>
+  </div>
+
+  <div class="flask-wrap" id="flaskWrap">
+    <canvas id="cv" width="400" height="200"></canvas>
+  </div>
+
+  <div class="tempbar">
+    <div class="temp-track"><div class="temp-fill" id="tempFill"></div></div>
+    <div class="temp-val"><span id="tempNum">25</span><small> °C</small></div>
+  </div>
+
+  <div class="temp-ctrl">
+    <button class="t-btn" data-mode="cool"><span class="ico">❄️</span>降温</button>
+    <button class="t-btn on" data-mode="normal"><span class="ico">🌡️</span>常温</button>
+    <button class="t-btn" data-mode="heat"><span class="ico">♨️</span>加热</button>
+    <button class="t-btn" id="igniteBtn"><span class="ico">🔥</span>点燃</button>
+  </div>
+
+  <div class="acts">
+    <button class="react-btn" id="reactBtn">⚗ 强制反应</button>
+    <button class="sm" id="clearBtn">清空</button>
+    <button class="sm" id="hintBtn">提示 -20</button>
+  </div>
+
+  <div class="eq" id="eq">按住分子拖动 · 松手投掷 · 碰撞触发反应</div>
+
+  <div class="lib">
+    <div class="lib-head"><span>物质库</span><b id="libCount">9 种</b></div>
+    <div class="lib-grid" id="libGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <div class="t1" id="toastT1"></div>
+  <div class="t2" id="toastT2"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <h2>全部合成完毕</h2>
+    <div class="sub">ALL REACTIONS COMPLETE</div>
+    <div class="big" id="finalScore">0</div>
+    <div class="meta" id="finalMeta"></div>
+    <button id="restartBtn">重新开始</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ══════════════════════════════════════════
+   1. 物质数据
+   ══════════════════════════════════════════ */
+const SUBS = {
+  H2  : {f:'H₂',    n:'氢气',     c:'#a8d4ff'},
+  O2  : {f:'O₂',    n:'氧气',     c:'#ff7b7b'},
+  N2  : {f:'N₂',    n:'氮气',     c:'#7ea6ff'},
+  Cl2 : {f:'Cl₂',   n:'氯气',     c:'#4ade80'},
+  S   : {f:'S',     n:'硫',       c:'#ffd93d'},
+  C   : {f:'C',     n:'碳',       c:'#9aa8bd'},
+  Na  : {f:'Na',    n:'钠',       c:'#b98cff'},
+  Fe  : {f:'Fe',    n:'铁',       c:'#fb923c'},
+  Ca  : {f:'Ca',    n:'钙',       c:'#22d3ee'},
+  H2O   : {f:'H₂O',   n:'水',       c:'#6fb0ff'},
+  CO2   : {f:'CO₂',   n:'二氧化碳', c:'#a0b4cc'},
+  HCl   : {f:'HCl',   n:'盐酸',     c:'#7dffb8'},
+  NH3   : {f:'NH₃',   n:'氨气',     c:'#8ab4ff'},
+  SO2   : {f:'SO₂',   n:'二氧化硫', c:'#ffe066'},
+  SO3   : {f:'SO₃',   n:'三氧化硫', c:'#ffcc44'},
+  H2SO4 : {f:'H₂SO₄', n:'硫酸',     c:'#ffa94d'},
+  NaOH  : {f:'NaOH',  n:'氢氧化钠', c:'#c4b5fd'},
+  NaCl  : {f:'NaCl',  n:'氯化钠',   c:'#86efac'},
+  CaOH2 : {f:'Ca(OH)₂', n:'氢氧化钙', c:'#67e8f9'},
+  CaO   : {f:'CaO',   n:'氧化钙',   c:'#fde68a'},
+  CaCO3 : {f:'CaCO₃', n:'碳酸钙',   c:'#a5f3fc'},
+  Fe2O3 : {f:'Fe₂O₃', n:'氧化铁',   c:'#fdba74'}
+};
+
+const SUB_ORDER = [
+  'H2','O2','N2','Cl2','S','C','Na','Fe','Ca',
+  'H2O','CO2','HCl','NH3','SO2','SO3','H2SO4',
+  'NaOH','NaCl','CaOH2','CaO','CaCO3','Fe2O3'
+];
+
+/* ══════════════════════════════════════════
+   2. 反应数据（enthalpy > 0 放热，< 0 吸热）
+   ══════════════════════════════════════════ */
+const REACTIONS = [
+  {reac:{H2:2,O2:1},  prod:{H2O:2},        cond:'ignite',   dh: 180, eq:'2H₂ + O₂ --点燃--> 2H₂O'},
+  {reac:{H2:1,Cl2:1}, prod:{HCl:2},        cond:'ignite',   dh: 120, eq:'H₂ + Cl₂ --点燃--> 2HCl'},
+  {reac:{N2:1,H2:3},  prod:{NH3:2},        cond:'catalyst', dh: -60, eq:'N₂ + 3H₂ --催化--> 2NH₃'},
+  {reac:{C:1,O2:1},   prod:{CO2:1},        cond:'ignite',   dh: 240, eq:'C + O₂ --点燃--> CO₂'},
+  {reac:{S:1,O2:1},   prod:{SO2:1},        cond:'ignite',   dh: 160, eq:'S + O₂ --点燃--> SO₂'},
+  {reac:{SO2:2,O2:1}, prod:{SO3:2},        cond:'catalyst', dh: -80, eq:'2SO₂ + O₂ --催化--> 2SO₃'},
+  {reac:{SO3:1,H2O:1},prod:{H2SO4:1},      cond:'normal',   dh: 90,  eq:'SO₃ + H₂O --> H₂SO₄'},
+  {reac:{Na:2,H2O:2}, prod:{NaOH:2,H2:1},  cond:'normal',   dh: 140, eq:'2Na + 2H₂O --> 2NaOH + H₂↑'},
+  {reac:{H2O:2},      prod:{H2:2,O2:1},    cond:'electric', dh: -200,eq:'2H₂O --通电--> 2H₂↑ + O₂↑'},
+  {reac:{Ca:1,H2O:2}, prod:{CaOH2:1,H2:1}, cond:'normal',   dh: 130, eq:'Ca + 2H₂O --> Ca(OH)₂ + H₂↑'},
+  {reac:{CaO:1,H2O:1},prod:{CaOH2:1},      cond:'normal',   dh: 65,  eq:'CaO + H₂O --> Ca(OH)₂'},
+  {reac:{CaCO3:1},    prod:{CaO:1,CO2:1},  cond:'heat',     dh: -160,eq:'CaCO₃ --高温--> CaO + CO₂↑'},
+  {reac:{CaOH2:1,CO2:1},prod:{CaCO3:1,H2O:1},cond:'normal', dh: 50,  eq:'Ca(OH)₂ + CO₂ --> CaCO₃↓ + H₂O'},
+  {reac:{Fe:4,O2:3},  prod:{Fe2O3:2},      cond:'ignite',   dh: 300, eq:'4Fe + 3O₂ --点燃--> 2Fe₂O₃'}
+];
+
+/* ══════════════════════════════════════════
+   3. 关卡
+   ══════════════════════════════════════════ */
+const LEVELS = [
+  {id:'H2O',   hint:'放 2 份 H₂ + 1 份 O₂，然后点燃'},
+  {id:'CO2',   hint:'放 1 份 C + 1 份 O₂，然后点燃'},
+  {id:'HCl',   hint:'放 1 份 H₂ + 1 份 Cl₂，然后点燃'},
+  {id:'NH3',   hint:'放 1 份 N₂ + 3 份 H₂，开启催化并加热'},
+  {id:'NaOH',  hint:'放 2 份 Na + 2 份 H₂O，常温碰撞即可'},
+  {id:'H2SO4', hint:'先制 SO₃（S+O₂，SO₂+O₂催化），再让它与水碰撞'},
+  {id:'CaCO3', hint:'先制 Ca(OH)₂（Ca+H₂O），再与 CO₂ 常温碰撞'},
+  {id:'Fe2O3', hint:'放 4 份 Fe + 3 份 O₂，然后点燃'}
+];
+
+/* ══════════════════════════════════════════
+   4. 工具
+   ══════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+function gcd(a,b){ return b ? gcd(b,a%b) : a; }
+function clamp(v,a,b){ return v<a?a:v>b?b:v; }
+function rand(a,b){ return a + Math.random()*(b-a); }
+function normalize(c){
+  const vals = Object.values(c).filter(v=>v>0);
+  if(!vals.length) return null;
+  let g = vals[0];
+  for(const v of vals) g = gcd(g,v);
+  const out = {};
+  for(const k in c) if(c[k]>0) out[k] = c[k]/g;
+  return {ratio:out, multiple:g};
+}
+function sameRatio(a,b){
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if(ka.length !== kb.length) return false;
+  for(const k of ka) if(a[k] !== b[k]) return false;
+  return true;
+}
+
+/* ══════════════════════════════════════════
+   5. 状态
+   ══════════════════════════════════════════ */
+const state = {
+  level: 0,
+  score: 0,
+  combo: 0,
+  temp: 25,
+  tempMode: 'normal',
+  electric: false,
+  catalyst: false,
+  unlocked: new Set(['H2','O2','N2','Cl2','S','C','Na','Fe','Ca']),
+  discovered: new Set(),
+  newSubs: new Set(),
+  reacting: false
+};
+
+const EQ_IDLE = '按住分子拖动 · 松手投掷 · 碰撞触发反应';
+
+/* ══════════════════════════════════════════
+   6. 音效
+   ══════════════════════════════════════════ */
+let actx = null;
+function beep(freq,dur,type,vol){
+  try{
+    if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(vol||0.06,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.1));
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t+(dur||0.1)+0.02);
+  }catch(e){}
+}
+function chord(list,dur,type,vol){
+  list.forEach((f,i)=>setTimeout(()=>beep(f,dur,type,vol),i*80));
+}
+
+/* ══════════════════════════════════════════
+   7. 物理世界
+   ══════════════════════════════════════════ */
+const W = 400, H = 200;
+const WALL = 8;              // 内壁留白
+const MAX_PARTICLES = 34;
+const MAX_DRAG_SPEED = 16;   // 拖拽速度上限（px / 1/60s），用于碰撞冲量与投掷
+const cv = $('cv');
+const ctx = cv.getContext('2d');
+let dpr = 1;
+
+function resizeCanvas(){
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width  = W * dpr;
+  cv.height = H * dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+let particles = [];
+let effects = [];
+const pending = [];      // 待处理反应
+const drags = new Map(); // pointerId -> { p, ox, oy, tx, ty }
+let hoverP = null;       // 鼠标悬停的分子
+
+function particleRadius(id){
+  const len = SUBS[id].f.length;
+  if(len <= 2) return 13;
+  if(len <= 4) return 15;
+  return 17;
+}
+
+function spawnParticle(id, x, y, vx, vy){
+  if(particles.length >= MAX_PARTICLES) return null;
+  const r = particleRadius(id);
+  let px = x, py = y;
+  if(px === undefined){
+    // 找一个不与现有粒子重叠的位置
+    let ok = false;
+    for(let t = 0; t < 24; t++){
+      px = rand(WALL+r, W-WALL-r);
+      py = rand(WALL+r, H-WALL-r);
+      ok = true;
+      for(const p of particles){
+        const dx = px-p.x, dy = py-p.y;
+        if(Math.hypot(dx,dy) < r+p.r+2){ ok = false; break; }
+      }
+      if(ok) break;
+    }
+    if(!ok){ px = W/2; py = H/2; }
+    vx = rand(-1.6,1.6);
+    vy = rand(-1.6,1.6);
+  }
+  const p = {
+    id, x:px, y:py, vx:vx||0, vy:vy||0, r,
+    m: r*r,                    // 质量 ∝ 面积
+    im: 1/(r*r),               // 反质量（被拖拽时为 0 → 无限重）
+    drag: null                 // 拖拽句柄
+  };
+  particles.push(p);
+  return p;
+}
+
+/* 物理子步 */
+function physicsStep(dt){
+  const T = state.temp;
+  // 热噪声幅度：与 sqrt(T) 相关
+  const thermal = clamp(Math.sqrt(Math.max(0, T) / 300), 0.15, 2.2) * 0.10;
+  const maxSpeed = 7;
+
+  for(const p of particles){
+    p.im = p.drag ? 0 : 1 / p.m;
+
+    // 被拖拽的分子：位置直接跟随指针，速度来自指针位移（停止移动则衰减）
+    if(p.drag){
+      const d = p.drag;
+      const tx = clamp(d.tx, WALL + p.r, W - WALL - p.r);
+      const ty = clamp(d.ty, WALL + p.r, H - WALL - p.r);
+      if(performance.now() - d.lastMove > 45){
+        p.vx *= 0.75;
+        p.vy *= 0.75;
+      } else {
+        p.vx = clamp(d.vx, -MAX_DRAG_SPEED, MAX_DRAG_SPEED);
+        p.vy = clamp(d.vy, -MAX_DRAG_SPEED, MAX_DRAG_SPEED);
+      }
+      p.x = tx;
+      p.y = ty;
+      continue;
+    }
+
+    // 热扰动
+    p.vx += rand(-thermal, thermal);
+    p.vy += rand(-thermal, thermal);
+    // 阻尼
+    p.vx *= 0.994;
+    p.vy *= 0.994;
+    // 限速
+    const sp = Math.hypot(p.vx,p.vy);
+    if(sp > maxSpeed){ p.vx = p.vx/sp*maxSpeed; p.vy = p.vy/sp*maxSpeed; }
+    // 积分
+    p.x += p.vx * dt * 60;
+    p.y += p.vy * dt * 60;
+    // 边界
+    const minX = WALL + p.r, maxX = W - WALL - p.r;
+    const minY = WALL + p.r, maxY = H - WALL - p.r;
+    if(p.x < minX){ p.x = minX; p.vx = Math.abs(p.vx)*0.86; }
+    if(p.x > maxX){ p.x = maxX; p.vx = -Math.abs(p.vx)*0.86; }
+    if(p.y < minY){ p.y = minY; p.vy = Math.abs(p.vy)*0.86; }
+    if(p.y > maxY){ p.y = maxY; p.vy = -Math.abs(p.vy)*0.86; }
+  }
+
+  // 粒子碰撞
+  for(let i = 0; i < particles.length; i++){
+    const a = particles[i];
+    for(let j = i+1; j < particles.length; j++){
+      const b = particles[j];
+      const dx = b.x-a.x, dy = b.y-a.y;
+      const dist = Math.hypot(dx,dy);
+      const minDist = a.r + b.r;
+      if(dist === 0 || dist >= minDist) continue;
+
+      const nx = dx/dist, ny = dy/dist;
+      const overlap = minDist - dist;
+      // 位置修正：按反质量分配，拖拽中的球视为无限重
+      const ima = a.im, imb = b.im;
+      const imSum = ima + imb;
+      if(imSum === 0) continue;
+      a.x -= nx*overlap*(ima/imSum); a.y -= ny*overlap*(ima/imSum);
+      b.x += nx*overlap*(imb/imSum); b.y += ny*overlap*(imb/imSum);
+
+      // 相对法向速度
+      const dvx = b.vx-a.vx, dvy = b.vy-a.vy;
+      const vn = dvx*nx + dvy*ny;
+      if(vn > 0) continue;
+      const e = 0.86;
+      const impulse = -(1+e)*vn / imSum;
+      a.vx -= impulse*nx*ima; a.vy -= impulse*ny*ima;
+      b.vx += impulse*nx*imb; b.vy += impulse*ny*imb;
+
+      // 碰撞事件 → 尝试反应
+      tryCollideReact(a,b);
+    }
+  }
+}
+
+/* 碰撞触发反应 */
+function tryCollideReact(a,b){
+  if(state.reacting) return;
+  if(a.id === b.id) return;
+  const counts = {};
+  for(const p of particles) counts[p.id] = (counts[p.id]||0) + 1;
+  const norm = normalize(counts);
+  if(!norm) return;
+
+  for(const r of REACTIONS){
+    if(!r.reac[a.id] || !r.reac[b.id]) continue;
+    if(!condMet(r)) continue;
+    const rn = normalize(r.reac);
+    if(sameRatio(norm.ratio, rn.ratio)){
+      pending.push({r, multiple: norm.multiple});
+      return;
+    }
+  }
+}
+
+function condMet(r){
+  switch(r.cond){
+    case 'normal':   return state.temp < 80;
+    case 'ignite':   return state.temp >= 300;
+    case 'heat':     return state.temp >= 150;
+    case 'electric': return state.electric;
+    case 'catalyst': return state.catalyst;
+  }
+  return false;
+}
+
+/* 每帧处理待反应 */
+function processPending(){
+  if(!pending.length || state.reacting) return;
+  const item = pending.shift();
+  pending.length = 0;
+  triggerReaction(item.r, item.multiple);
+}
+
+/* ══════════════════════════════════════════
+   8. 反应执行
+   ══════════════════════════════════════════ */
+function triggerReaction(r, multiple){
+  state.reacting = true;
+  state.combo++;
+
+  // 消耗反应物
+  const need = {};
+  for(const k in r.reac) need[k] = r.reac[k] * multiple;
+  clearDrags();
+  particles = particles.filter(p => {
+    if(need[p.id] > 0){ need[p.id]--; return false; }
+    return true;
+  });
+
+  // 生成产物
+  for(const k in r.prod){
+    const n = r.prod[k] * multiple;
+    for(let i = 0; i < n; i++) spawnParticle(k);
+  }
+
+  // 温度变化
+  const dT = (r.dh || 0) * multiple * 0.6;
+  state.temp = clamp(state.temp + dT, -50, 800);
+
+  // 解锁产物
+  let gain = 20 + state.combo * 5;
+  let fresh = 0;
+  for(const k in r.prod){
+    state.unlocked.add(k);
+    if(!state.discovered.has(k)){
+      state.discovered.add(k);
+      state.newSubs.add(k);
+      fresh++;
+      gain += 35;
+    }
+  }
+  state.score += gain;
+
+  // 视觉与音效
+  setEq(r.eq, 'flash');
+  renderHUD();
+  renderLibrary();
+  chord([660, 880, 1180], 0.15, 'sine', 0.08);
+  toast('✔ 反应成功', '+' + gain + ' 分' + (fresh ? '　新物质 ×' + fresh : ''), 'ok');
+
+  // 检查关卡目标
+  const targetId = LEVELS[state.level].id;
+  const hit = !!r.prod[targetId];
+
+  setTimeout(() => {
+    state.reacting = false;
+    setEq(EQ_IDLE, '');
+    if(hit) levelComplete();
+  }, 620);
+}
+
+function fail(title, msg){
+  state.combo = 0;
+  renderHUD();
+  setEq(title + '　—　' + msg, 'fail');
+  beep(150, 0.2, 'sawtooth', 0.06);
+  toast(title, msg, 'bad');
+}
+
+/* ══════════════════════════════════════════
+   9. 强制反应
+   ══════════════════════════════════════════ */
+function forceReact(){
+  if(state.reacting) return;
+  const counts = {};
+  for(const p of particles) counts[p.id] = (counts[p.id]||0) + 1;
+  const norm = normalize(counts);
+  if(!norm){ fail('烧瓶是空的', '先从物质库加入反应物'); return; }
+
+  for(const r of REACTIONS){
+    if(!sameRatio(norm.ratio, normalize(r.reac).ratio)) continue;
+    if(condMet(r)){
+      triggerReaction(r, norm.multiple);
+      return;
+    }
+    // 找对反应物但条件不对
+    let need = '';
+    switch(r.cond){
+      case 'ignite':   need = '需要点燃（温度≥300°C）'; break;
+      case 'heat':     need = '需要加热（温度≥150°C）'; break;
+      case 'electric': need = '需要通电'; break;
+      case 'catalyst': need = '需要催化剂'; break;
+      case 'normal':   need = '需要常温（<80°C）'; break;
+    }
+    fail('条件不满足', need);
+    return;
+  }
+  fail('无法反应', '这些物质在烧瓶中不发生反应');
+}
+
+/* ══════════════════════════════════════════
+   10. 温度更新
+   ══════════════════════════════════════════ */
+function updateTemp(dt){
+  let target = 25;
+  if(state.tempMode === 'cool') target = -20;
+  else if(state.tempMode === 'heat') target = 280;
+  state.temp += (target - state.temp) * Math.min(1, dt * 1.4);
+  state.temp = clamp(state.temp, -50, 800);
+
+  // 温度条
+  const pct = (state.temp + 50) / 850 * 100;
+  const fill = $('tempFill');
+  fill.style.width = clamp(pct, 2, 100) + '%';
+  const t = clamp((state.temp + 50) / 850, 0, 1);
+  const hue = 210 - 210 * Math.pow(t, 0.7);
+  fill.style.background = 'hsl(' + hue + ',100%,60%)';
+  fill.style.boxShadow = '0 0 12px hsl(' + hue + ',100%,55%)';
+  $('tempNum').textContent = Math.round(state.temp);
+
+  // 烧瓶氛围
+  const wrap = $('flaskWrap');
+  wrap.classList.toggle('hot', state.temp > 220);
+  wrap.classList.toggle('cold', state.temp < 0);
+}
+
+/* ══════════════════════════════════════════
+   11. 渲染
+   ══════════════════════════════════════════ */
+function drawFlaskBg(){
+  const r = 30;
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, WALL, WALL, W-WALL*2, H-WALL*2, r);
+  // 内部微光
+  const g = ctx.createLinearGradient(0,0,0,H);
+  const heat = clamp((state.temp + 50)/850, 0, 1);
+  g.addColorStop(0, 'rgba(' + (60+heat*120) + ',' + (110-heat*40) + ',255,0.03)');
+  g.addColorStop(1, 'rgba(' + (60+heat*150) + ',' + (110-heat*60) + ',255,0.10)');
+  ctx.fillStyle = g;
+  ctx.fill();
+  // 边框
+  ctx.strokeStyle = 'rgba(110,170,255,0.28)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+function roundRect(c,x,y,w,h,r){
+  c.beginPath();
+  c.moveTo(x+r,y);
+  c.lineTo(x+w-r,y);
+  c.quadraticCurveTo(x+w,y,x+w,y+r);
+  c.lineTo(x+w,y+h-r);
+  c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  c.lineTo(x+r,y+h);
+  c.quadraticCurveTo(x,y+h,x,y+h-r);
+  c.lineTo(x,y+r);
+  c.quadraticCurveTo(x,y,x+r,y);
+  c.closePath();
+}
+
+function drawParticle(p){
+  const sub = SUBS[p.id];
+  const glow = 0.55 + 0.25 * Math.sin(performance.now()*0.004 + p.x*0.05);
+  ctx.save();
+  // 外发光
+  ctx.shadowColor = sub.c;
+  ctx.shadowBlur = 14 * glow;
+  // 球体
+  const g = ctx.createRadialGradient(
+    p.x - p.r*0.3, p.y - p.r*0.35, p.r*0.15,
+    p.x, p.y, p.r
+  );
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.45, sub.c);
+  g.addColorStop(1, shade(sub.c, -0.45));
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // 文字
+  ctx.fillStyle = '#08101f';
+  ctx.font = '800 ' + Math.min(11, p.r*0.82) + 'px -apple-system,"PingFang SC",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(sub.f, p.x, p.y + 0.5);
+
+  // 拖拽 / 悬停反馈
+  if(p.drag){
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(190,232,255,0.9)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r + 5, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if(p === hoverP){
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(160,205,255,0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r + 3.5, 0, Math.PI*2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function shade(hex, amt){
+  // hex -> 变暗/变亮
+  const c = hex.replace('#','');
+  let r = parseInt(c.substring(0,2),16);
+  let g = parseInt(c.substring(2,4),16);
+  let b = parseInt(c.substring(4,6),16);
+  r = clamp(Math.round(r + 255*amt), 0, 255);
+  g = clamp(Math.round(g + 255*amt), 0, 255);
+  b = clamp(Math.round(b + 255*amt), 0, 255);
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+  drawFlaskBg();
+  // 被拖拽的分子绘制在最上层，避免被别的球挡住
+  for(const p of particles) if(!p.drag) drawParticle(p);
+  for(const p of particles) if(p.drag) drawParticle(p);
+}
+
+/* ══════════════════════════════════════════
+   12. 主循环
+   ══════════════════════════════════════════ */
+let lastTime = performance.now();
+let acc = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(50, now - lastTime) / 1000;
+  lastTime = now;
+
+  acc += dt;
+  const step = 1/120;
+  let guard = 0;
+  while(acc >= step && guard < 8){
+    physicsStep(step);
+    acc -= step;
+    guard++;
+  }
+  if(guard >= 8) acc = 0;
+
+  processPending();
+  updateTemp(dt);
+  render();
+}
+
+/* ══════════════════════════════════════════
+   13. 渲染 UI
+   ══════════════════════════════════════════ */
+function renderHUD(){
+  $('hudLvl').textContent   = Math.min(state.level+1, LEVELS.length) + '/' + LEVELS.length;
+  $('hudScore').textContent = state.score;
+  $('hudCombo').textContent = state.combo;
+}
+function renderTarget(){
+  const L = LEVELS[state.level];
+  const sub = SUBS[L.id];
+  $('tFormula').textContent = sub.f;
+  $('tName').textContent = sub.n;
+  $('tDoneWrap').innerHTML = state.discovered.has(L.id)
+    ? '<span class="t-done">✓ 已合成</span>' : '';
+}
+function renderLibrary(){
+  const ids = SUB_ORDER.filter(id => state.unlocked.has(id));
+  $('libCount').textContent = ids.length + ' 种';
+  const grid = $('libGrid');
+  grid.innerHTML = '';
+  ids.forEach(id => {
+    const sub = SUBS[id];
+    const btn = document.createElement('button');
+    btn.className = 'sub-btn' + (state.newSubs.has(id) ? ' is-new' : '');
+    btn.style.setProperty('--c', sub.c);
+    btn.innerHTML = '<span class="sub-f">' + sub.f + '</span><span class="sub-n">' + sub.n + '</span>';
+    btn.addEventListener('click', () => addSub(id));
+    grid.appendChild(btn);
+    state.newSubs.delete(id);
+  });
+}
+function setEq(text, cls){
+  const el = $('eq');
+  el.textContent = text;
+  el.className = 'eq' + (cls ? ' ' + cls : '');
+}
+
+/* ══════════════════════════════════════════
+   14. 交互
+   ══════════════════════════════════════════ */
+function addSub(id){
+  if(state.reacting) return;
+  if(particles.length >= MAX_PARTICLES){
+    toast('烧瓶已满', '最多 ' + MAX_PARTICLES + ' 个分子', 'bad');
+    return;
+  }
+  spawnParticle(id);
+  beep(520 + Math.random()*160, 0.05, 'triangle', 0.045);
+}
+function clearFlask(){
+  if(state.reacting) return;
+  clearDrags();
+  particles = [];
+  pending.length = 0;
+  setEq(EQ_IDLE, '');
+  beep(240, 0.12, 'sine', 0.05);
+}
+
+/* ── 拖拽交互 ─────────────────────────────
+   按住分子拖动；拖动中的分子视为无限重（推开别人，不被别人推开），
+   松手时按拖动速度投掷出去，撞上别的分子就走碰撞 + 反应判定。 */
+function canvasPoint(e){
+  const rect = cv.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) / rect.width * W,
+    y: (e.clientY - rect.top) / rect.height * H
+  };
+}
+function pickParticle(x, y){
+  for(let i = particles.length - 1; i >= 0; i--){
+    const p = particles[i];
+    if(Math.hypot(p.x - x, p.y - y) <= p.r + 6) return p;
+  }
+  return null;
+}
+function clearDrags(){
+  for(const d of drags.values()) if(d.p) d.p.drag = null;
+  drags.clear();
+  hoverP = null;
+  cv.classList.remove('grabbing');
+}
+
+cv.addEventListener('pointerdown', e => {
+  if(state.reacting) return;
+  const q = canvasPoint(e);
+  const p = pickParticle(q.x, q.y);
+  if(!p) return;
+  e.preventDefault();
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  // 记录抓取偏移，让球不会被指针“吸”到中心
+  const d = {
+    p,
+    ox: clamp(p.x - q.x, -p.r, p.r),
+    oy: clamp(p.y - q.y, -p.r, p.r),
+    tx: p.x, ty: p.y,
+    vx: 0, vy: 0,
+    lx: q.x, ly: q.y,
+    lastMove: performance.now()
+  };
+  drags.set(e.pointerId, d);
+  p.drag = d;
+  p.vx = 0;
+  p.vy = 0;
+  cv.classList.add('grabbing');
+  beep(680, 0.035, 'sine', 0.028);
+});
+
+cv.addEventListener('pointermove', e => {
+  const q = canvasPoint(e);
+  const d = drags.get(e.pointerId);
+  if(d){
+    // 速度 = 指针位移 × (一帧时间 / 实际事件间隔)，单位：px / (1/60 s)
+    const now = performance.now();
+    const edt = Math.max(1, now - d.lastMove);
+    d.vx = (q.x - d.lx) * 16.667 / edt;
+    d.vy = (q.y - d.ly) * 16.667 / edt;
+    d.lx = q.x;
+    d.ly = q.y;
+    d.lastMove = now;
+    d.tx = q.x + d.ox;
+    d.ty = q.y + d.oy;
+    e.preventDefault();
+    return;
+  }
+  hoverP = pickParticle(q.x, q.y);
+  cv.style.cursor = hoverP ? 'grab' : 'default';
+});
+
+function releasePointer(e){
+  const d = drags.get(e.pointerId);
+  if(!d) return;
+  drags.delete(e.pointerId);
+  const p = d.p;
+  p.drag = null;
+  p.im = 1 / p.m;
+  // 松手即投掷：用拖拽过程中记录的真实速度
+  p.vx = clamp(d.vx, -MAX_DRAG_SPEED, MAX_DRAG_SPEED);
+  p.vy = clamp(d.vy, -MAX_DRAG_SPEED, MAX_DRAG_SPEED);
+  cv.classList.remove('grabbing');
+  try{ if(cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId); }catch(err){}
+  if(Math.hypot(p.vx, p.vy) > 1) beep(420 + Math.random()*120, 0.05, 'triangle', 0.03);
+}
+cv.addEventListener('pointerup', releasePointer);
+cv.addEventListener('pointercancel', releasePointer);
+cv.addEventListener('pointerleave', () => { hoverP = null; cv.style.cursor = 'default'; });
+
+$('reactBtn').addEventListener('click', forceReact);
+$('clearBtn').addEventListener('click', clearFlask);
+$('hintBtn').addEventListener('click', () => {
+  if(state.reacting) return;
+  state.score = Math.max(0, state.score - 20);
+  renderHUD();
+  const L = LEVELS[state.level];
+  toast('💡 ' + SUBS[L.id].n, L.hint, 'hint');
+  beep(760, 0.08, 'sine', 0.06);
+});
+
+document.querySelectorAll('.t-btn[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if(state.reacting) return;
+    state.tempMode = btn.dataset.mode;
+    document.querySelectorAll('.t-btn[data-mode]').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    beep(620, 0.05, 'sine', 0.04);
+  });
+});
+
+const igniteBtn = $('igniteBtn');
+let igniteCool = false;
+igniteBtn.addEventListener('click', () => {
+  if(state.reacting || igniteCool) return;
+  igniteCool = true;
+  igniteBtn.classList.add('cooldown');
+  state.temp = Math.min(800, state.temp + 380);
+  for(const p of particles){
+    const a = Math.random() * Math.PI * 2;
+    p.vx += Math.cos(a) * 3;
+    p.vy += Math.sin(a) * 3;
+  }
+  beep(180, 0.18, 'sawtooth', 0.09);
+  setTimeout(() => beep(320, 0.12, 'sawtooth', 0.06), 90);
+  setTimeout(() => {
+    igniteCool = false;
+    igniteBtn.classList.remove('cooldown');
+  }, 700);
+});
+
+/* ══════════════════════════════════════════
+   15. 关卡流程
+   ══════════════════════════════════════════ */
+function startLevel(){
+  state.reacting = false;
+  clearDrags();
+  particles = [];
+  pending.length = 0;
+  state.electric = false;
+  state.catalyst = false;
+  state.tempMode = 'normal';
+  state.temp = 25;
+  document.querySelectorAll('.t-btn[data-mode]').forEach(b => {
+    b.classList.toggle('on', b.dataset.mode === 'normal');
+  });
+  setEq(EQ_IDLE, '');
+  renderTarget();
+  renderHUD();
+}
+
+function levelComplete(){
+  state.score += 100;
+  renderHUD();
+  renderTarget();
+  const L = LEVELS[state.level];
+  toast('★ 目标达成', SUBS[L.id].n + '　+100 分', 'ok');
+  chord([523, 659, 784, 1046], 0.2, 'sine', 0.09);
+  setTimeout(() => {
+    state.level++;
+    if(state.level >= LEVELS.length) gameOver();
+    else startLevel();
+  }, 1450);
+}
+
+function gameOver(){
+  $('finalScore').textContent = state.score;
+  $('finalMeta').textContent =
+    '合成物质 ' + state.discovered.size + ' 种　·　完成 ' + LEVELS.length + ' 个任务';
+  $('overlay').classList.add('show');
+  chord([523,659,784,1046,1318], 0.22, 'sine', 0.09);
+}
+
+$('restartBtn').addEventListener('click', () => {
+  state.level = 0;
+  state.score = 0;
+  state.combo = 0;
+  state.discovered = new Set();
+  state.unlocked = new Set(['H2','O2','N2','Cl2','S','C','Na','Fe','Ca']);
+  state.newSubs = new Set();
+  $('overlay').classList.remove('show');
+  renderLibrary();
+  startLevel();
+});
+
+/* ══════════════════════════════════════════
+   16. Toast
+   ══════════════════════════════════════════ */
+let toastTimer = null;
+function toast(t1, t2, type){
+  const el = $('toast');
+  $('toastT1').textContent = t1;
+  $('toastT2').textContent = t2 || '';
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+/* ══════════════════════════════════════════
+   17. 启动
+   ══════════════════════════════════════════ */
+// 调试接口（控制台/自动化测试用）
+window.__chem = {
+  get particles(){ return particles; },
+  get drags(){ return drags; },
+  state, addSub, clearFlask, forceReact
+};
+
+renderLibrary();
+startLevel();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
