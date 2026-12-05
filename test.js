@@ -100,13 +100,14 @@ const document = {
   getElementById: id => (id === 'stage' ? canvas : elFor(id)),
   createElement: tag => new El(tag),
   createTextNode: t => ({ nodeType: 3, textContent: String(t) }),
+  body: new El('body'),
+  documentElement: { style: { setProperty() {} } },
   querySelectorAll: sel => {
     if (sel === '.el') return byId.elements ? byId.elements.children : [];
     if (sel === '.cond') return byId.conds ? byId.conds.children : [];
     if (sel === '.pbtn') return byId.particles ? byId.particles.children : [];
     return [];
   },
-  documentElement: { style: { setProperty() {} } },
 };
 
 let clock = 0;
@@ -1008,6 +1009,31 @@ console.log('\n[23] 水的显示 / 0 族');
 
   S.clearVessel();
   S.clearWorld();
+}
+
+// ── 24. 手机 / 窄屏布局 ─────────────────────────────────────────────────
+console.log('\n[24] 手机布局');
+{
+  const w0 = canvas.clientWidth, h0 = canvas.clientHeight;
+  canvas.clientWidth = 390;
+  canvas.clientHeight = 780;
+  S.layout();
+  check('窄屏切换到底部抽屉', S.MOBILE === true && document.body.classList.contains('mobile-layout'),
+    String(S.MOBILE) + '/' + document.body.classList.contains('mobile-layout'));
+  check('世界高度给面板让位', S.world.h < 780 && S.world.h >= 220, S.world.h);
+  check('世界占满宽度', S.world.w === 390, S.world.w);
+
+  st.panelCollapsed = true;
+  S.layout();
+  check('面板收起后世界更高', S.world.h > 700, S.world.h);
+  st.panelCollapsed = false;
+  S.layout();
+
+  canvas.clientWidth = w0;
+  canvas.clientHeight = h0;
+  S.layout();
+  check('恢复桌面布局', S.MOBILE === false && !document.body.classList.contains('mobile-layout')
+    && S.world.w === w0 - 332, S.world.w);
 }
 
 console.log('\n' + (failures ? '❌ ' + failures + ' 项失败' : '✅ 全部通过'));

@@ -2,7 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070b12">
+<meta name="description" content="Chem Balls 沙盒：拖拽原子成键、反应容器、元素周期表、基本微粒与核素衰变、可自定义模组。">
+<meta property="og:title" content="Chem Balls 沙盒 — 分子实验台">
+<meta property="og:description" content="拖拽原子成键、反应容器、元素周期表、基本微粒与核素衰变、可自定义模组。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230e1724' stroke='%236fb4ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%234da3ff'/%3E%3C/svg%3E">
 <title>Chem Balls 沙盒 — 分子实验台</title>
 <style>
   :root{
@@ -13,6 +18,8 @@
     --ok:#5ef0a3;
     --bad:#ff7b7b;
     --panel-w:332px;
+    --sheet-h:0px;
+    --ctl-bottom:16px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
@@ -219,7 +226,8 @@
   .pbtn .nm{font-size:9px; color:#8fa6c0}
 
   /* 世界控制按钮（冻结） */
-  #worldCtl{position:fixed; left:16px; bottom:84px; z-index:5; display:flex; flex-direction:column; gap:10px}
+  #worldCtl{position:fixed; left:16px; bottom:calc(var(--ctl-bottom, 16px) + 68px); z-index:5;
+    display:flex; flex-direction:column; gap:10px}
   #btnFreeze{width:54px; height:54px; border-radius:50%; font-size:22px; cursor:pointer;
     background:rgba(20,30,48,.72); border:1px solid rgba(120,170,255,.22); color:#cfe6ff;
     box-shadow:0 10px 26px rgba(0,0,0,.45); transition:.15s; font-family:inherit; touch-action:none}
@@ -243,7 +251,7 @@
   .am-iso .ib .dc{color:#ffb86b; font-size:9px; margin-left:3px}
 
   /* ── 垃圾桶（左下角，长按清屏）──────────────── */
-  #trash{position:fixed; left:16px; bottom:16px; z-index:5; width:54px; height:54px;
+  #trash{position:fixed; left:16px; bottom:var(--ctl-bottom, 16px); z-index:5; width:54px; height:54px;
     display:flex; align-items:center; justify-content:center; font-size:22px;
     border-radius:50%; cursor:pointer; user-select:none; -webkit-user-select:none;
     background:rgba(20,30,48,.72); border:1px solid rgba(120,170,255,.22);
@@ -294,6 +302,45 @@
   .pt-info .rowk b{color:#e6f1ff; font-weight:700; text-align:right; word-break:break-all}
   .pt-info-hint{color:#6f849c; font-size:11px; line-height:1.8}
   .pt-tip{margin-top:10px; font-size:10.5px; color:#6f849c}
+
+  /* ── 手机 / 窄屏：底部抽屉面板 ─────────────── */
+  #sheetHandle{
+    display:none; position:fixed; left:50%; transform:translateX(-50%);
+    bottom:max(10px, calc(var(--sheet-h, 0px) - 15px)); z-index:7;
+    align-items:center; gap:6px; padding:5px 16px; border-radius:999px;
+    font-size:11px; letter-spacing:.12em; cursor:pointer; font-family:inherit;
+    background:rgba(18,28,44,.94); color:#bfdcff; border:1px solid rgba(120,170,255,.4);
+    box-shadow:0 8px 22px rgba(0,0,0,.5); touch-action:manipulation;
+  }
+  body.mobile-layout #sheetHandle{display:flex}
+  body.mobile-layout #panel{
+    left:0; right:0; top:auto; bottom:0; width:auto; height:var(--sheet-h);
+    border-left:none; border-top:1px solid var(--line); border-radius:18px 18px 0 0;
+    padding:12px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+    box-shadow:0 -18px 44px rgba(0,0,0,.55);
+  }
+  body.mobile-layout #panel.collapsed{display:none}
+  body.mobile-layout #hud{max-width:calc(100vw - 100px); top:10px; left:14px}
+  body.mobile-layout .brand{font-size:11.5px; letter-spacing:.2em}
+  body.mobile-layout .sub,body.mobile-layout .stats{display:none}
+  body.mobile-layout #trash{left:12px; width:50px; height:50px; font-size:20px}
+  body.mobile-layout #worldCtl{left:12px}
+  body.mobile-layout #btnFreeze{width:50px; height:50px; font-size:20px}
+  body.mobile-layout #toast{bottom:calc(var(--sheet-h, 0px) + 18px); width:min(440px, 92vw)}
+  body.mobile-layout .lib{max-height:34vh}
+  body.mobile-layout .elements{grid-template-columns:repeat(5,1fr)}
+  body.mobile-layout .particles{grid-template-columns:repeat(4,1fr)}
+  body.mobile-layout .conds{grid-template-columns:repeat(4,1fr)}
+  body.mobile-layout .btn,body.mobile-layout .cond,body.mobile-layout .el,body.mobile-layout .pbtn{
+    min-height:42px; font-size:12.5px;
+  }
+  body.mobile-layout .tool{min-height:40px; font-size:12.5px}
+  body.mobile-layout .card{width:min(520px, 94vw); max-height:86vh}
+  body.mobile-layout .pt-card{width:96vw; max-height:88vh; padding:12px; overflow-x:auto}
+  body.mobile-layout .pt-body{flex-direction:column}
+  body.mobile-layout .pt-grid{min-width:520px; grid-template-columns:repeat(18,minmax(26px,1fr))}
+  body.mobile-layout .pt-info{width:100%}
+  body.mobile-layout .pt-head{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -366,6 +413,8 @@
 </aside>
 
 <div id="toast"><div class="t1" id="tToast1"></div><div class="t2" id="tToast2"></div></div>
+
+<button id="sheetHandle" title="展开 / 收起面板"><span id="sheetArrow">▼</span> 面板</button>
 
 <div id="worldCtl">
   <button id="btnFreeze" title="冻结 / 解冻世界">❄</button>
@@ -980,20 +1029,52 @@ function canonRuleMaps() {
 const canvas = $('stage');
 const ctx = canvas.getContext('2d');
 let VW = 0, VH = 0, DPR = 1;
+const MOBILE_BREAK = 900;
+let MOBILE = false;
 const world = { x:0, y:0, w:0, h:0 };
 
 function layout() {
   DPR = clamp(window.devicePixelRatio || 1, 1, 2);
   VW = canvas.clientWidth;
   VH = canvas.clientHeight;
-  const panelW = VW < 700 ? Math.min(300, VW * 0.46) : 332;
-  document.documentElement.style.setProperty('--panel-w', panelW + 'px');
-  world.x = 0; world.y = 0;
-  world.w = VW - panelW;
-  world.h = VH;
+  MOBILE = VW <= MOBILE_BREAK;
+  const root = document.documentElement;
+  if (document.body) document.body.classList.toggle('mobile-layout', MOBILE);
+  const panel = $('panel');
+  if (MOBILE) {
+    // 手机：面板变成底部抽屉，世界占上方
+    const sheetH = state.panelCollapsed ? 0
+      : Math.min(VW < 520 ? 336 : 392, Math.round(VH * 0.54));
+    root.style.setProperty('--panel-w', '0px');
+    root.style.setProperty('--sheet-h', sheetH + 'px');
+    root.style.setProperty('--ctl-bottom', (sheetH + 12) + 'px');
+    world.x = 0; world.y = 0;
+    world.w = VW;
+    world.h = Math.max(220, VH - sheetH);
+    if (panel) panel.classList.toggle('collapsed', !!state.panelCollapsed);
+  } else {
+    root.style.setProperty('--panel-w', '332px');
+    root.style.setProperty('--sheet-h', '0px');
+    root.style.setProperty('--ctl-bottom', '16px');
+    world.x = 0; world.y = 0;
+    world.w = VW - 332;
+    world.h = VH;
+    if (panel) panel.classList.remove('collapsed');
+  }
   canvas.width = Math.max(1, Math.round(VW * DPR));
   canvas.height = Math.max(1, Math.round(VH * DPR));
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const arrow = $('sheetArrow');
+  if (arrow) arrow.textContent = state.panelCollapsed ? '▲' : '▼';
+  // 世界变小后把原子收回可视区域
+  if (state && state.atoms) {
+    for (const a of state.atoms) {
+      a.x = clamp(a.x, a.r, Math.max(a.r, world.w - a.r));
+      a.y = clamp(a.y, a.r, Math.max(a.r, world.h - a.r));
+      a.px = a.x;
+      a.py = a.y;
+    }
+  }
 }
 
 function vesselRect() {
@@ -1069,6 +1150,7 @@ const state = {
   libQuery: '',          // 物质库搜索词
   ptSym: null,           // 元素周期表里选中的元素
   frozen: false,         // 冻结：所有原子不动
+  panelCollapsed: false, // 手机端面板折叠
   defaultN: {},          // 元素默认同位素（中子数）
   labelHits: [],
   discovering: false,
@@ -3411,6 +3493,16 @@ function setFrozen(on) {
 }
 $('btnFreeze').addEventListener('click', () => { unlockAudio(); setFrozen(!state.frozen); });
 
+/* 手机端底部抽屉的展开 / 收起 */
+const sheetHandle = $('sheetHandle');
+if (sheetHandle) {
+  sheetHandle.addEventListener('click', () => {
+    state.panelCollapsed = !state.panelCollapsed;
+    layout();
+    beep(620, 0.03, 'sine', 0.02);
+  });
+}
+
 /* ── 原子设置弹窗（改同位素 / 核素）────────── */
 let editorAtom = null;
 let editorSym = null;
@@ -3604,6 +3696,8 @@ window.__sandbox = {
   get PARTICLES() { return PARTICLES; },
   get NUCLIDES() { return NUCLIDES; },
   get DECAY() { return DECAY; },
+  get MOBILE() { return MOBILE; },
+  layout, world,
   ELEMENTS, EL_LIST, RULES, COND_LIST, pretty,
 };
 })();
