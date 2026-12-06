@@ -1036,5 +1036,154 @@ console.log('\n[24] 手机布局');
     && S.world.w === w0 - 332, S.world.w);
 }
 
+// ── 25. 卤素模组加入鿬（Ts）──────────────────────────────────────────────
+console.log('\n[25] 鿬（Tennessine）');
+{
+  check('鿬已安装', S.spawnableEls().indexOf('Ts') >= 0, S.spawnableEls().join(','));
+  check('Ts 原子序数 117', S.zOfSym('Ts') === 117, S.zOfSym('Ts'));
+  check('鿬有中文名', S.ELEMENTS.Ts.n === '鿬', S.ELEMENTS.Ts && S.ELEMENTS.Ts.n);
+  check('鿬价电子 1', S.ELEMENTS.Ts.v === 1, S.ELEMENTS.Ts.v);
+
+  S.clearVessel();
+  st.cond = { heat:false, highTemp:false, extreme:true, ignite:false, pressure:false, electric:false, catalyst:false };
+  S.addToVessel('H2', 1);
+  S.addToVessel('Ts2', 1);
+  S.react();
+  check('H₂ + Ts₂ 极端 → 2HTs', has(st.contents, 'HTs', 2), JSON.stringify(st.contents));
+
+  S.clearVessel();
+  S.addToVessel('Na', 2);
+  S.addToVessel('Ts2', 1);
+  S.react();
+  check('2Na + Ts₂ 极端 → 2NaTs', has(st.contents, 'NaTs', 2), JSON.stringify(st.contents));
+
+  S.clearVessel();
+  st.cond = { heat:false, highTemp:false, extreme:false, ignite:false, pressure:false, electric:false, catalyst:false };
+  S.addToVessel('F2', 1);
+  S.addToVessel('NaTs', 2);
+  S.react();
+  check('F₂ 置换出 Ts₂', has(st.contents, 'Ts2') && has(st.contents, 'NaF', 2), JSON.stringify(st.contents));
+
+  check('²⁹⁴Ts 登记为 α 衰变', !!S.DECAY['117-177'], JSON.stringify(S.DECAY['117-177']));
+
+  S.clearVessel();
+  S.clearWorld();
+}
+
+// ── 26. 冻结不衰变 / 化合物形状 ──────────────────────────────────────────
+console.log('\n[26] 冻结不衰变 / 化合物形状');
+{
+  S.clearWorld();
+  const c14 = S.spawnAtom('C', 300, 300, { n: 8 });
+  S.setFrozen(true);
+  S.updateDecay(1000);
+  check('冻结时不会衰变', c14.z === 6, c14.z);
+  S.setFrozen(false);
+  S.updateDecay(1000);
+  check('解冻后恢复衰变', c14.z === 7, c14.z);
+
+  // 氟化氙：只该有 Xe–F 两根键，没有 F–F
+  S.clearWorld();
+  const xef2 = S.spawnMolecule('XeF2', 300, 300);
+  const xefBonds = st.bonds.slice();
+  check('XeF₂ 生成 3 个原子', xef2.length === 3, xef2.length);
+  check('XeF₂ 恰好两根键', xefBonds.length === 2, xefBonds.length);
+  check('XeF₂ 两根键都连在 Xe 上',
+    xefBonds.every(bd => bd.a.el === 'Xe' || bd.b.el === 'Xe'), JSON.stringify(st.bonds.map(bd => bd.a.el + '-' + bd.b.el)));
+  check('XeF₂ 没有 F–F 键', !xefBonds.some(bd => bd.a.el === 'F' && bd.b.el === 'F'));
+
+  // 水：O–H 两根，没有 H–H
+  S.clearWorld();
+  S.spawnMolecule('H2O', 300, 300);
+  const h2oBonds = st.bonds.slice();
+  check('H₂O 恰好两根键', h2oBonds.length === 2, h2oBonds.length);
+  check('H₂O 没有 H–H 键', !h2oBonds.some(bd => bd.a.el === 'H' && bd.b.el === 'H'),
+    JSON.stringify(h2oBonds.map(bd => bd.a.el + '-' + bd.b.el)));
+
+  S.clearWorld();
+}
+
+// ── 27. 光子特效 / 拆键价电子封顶 ────────────────────────────────────────
+console.log('\n[27] 光子 / 拆键');
+{
+  check('光子不在可投放微粒表里', Object.keys(S.PARTICLES).length === 4 && !S.PARTICLES.gamma,
+    Object.keys(S.PARTICLES).join(','));
+
+  S.clearWorld();
+  S.setFrozen(false);
+  const ee = S.spawnParticle('e', 400, 300);
+  const ep = S.spawnParticle('ep', 500, 300);
+  ep.x = ee.x + 3; ep.y = ee.y;
+  S.annihilateCheck();
+  check('湮灭放出 2 个光子', st.photons.length === 2, st.photons.length);
+
+  const before = { x: st.photons[0].x, y: st.photons[0].y };
+  S.updatePhotons(0.05);
+  check('光子会向外飞', Math.hypot(st.photons[0].x - before.x, st.photons[0].y - before.y) > 10,
+    Math.round(Math.hypot(st.photons[0].x - before.x, st.photons[0].y - before.y)));
+  check('光子不占用物理原子', st.atoms.length === 0, st.atoms.length);
+
+  st.photons.forEach(p => { p.x = -500; p.y = -500; });
+  S.updatePhotons(0.016);
+  check('飞出地图外就消失', st.photons.length === 0, st.photons.length);
+
+  S.spawnPhotons(200, 200, 2);
+  S.clearWorld();
+  check('清屏会清掉光子', st.photons.length === 0, st.photons.length);
+
+  // 拆键后自由价不超过元素自身价电子：Xe 拆完不该冒出小点
+  S.clearWorld();
+  const made = S.spawnMolecule('XeF2', 400, 300);
+  const xe = made.find(a => a.el === 'Xe');
+  canvas.dispatch('dblclick', { clientX: xe.x, clientY: xe.y });
+  check('XeF₂ 被双击拆开', st.bonds.length === 0, st.bonds.length);
+  check('Xe 拆开后自由价仍为 0', xe.free === 0, xe.free);
+  check('F 拆开后自由价回到 1', made.filter(a => a.el === 'F').every(a => a.free === 1),
+    made.filter(a => a.el === 'F').map(a => a.free).join(','));
+
+  S.clearWorld();
+}
+
+// ── 28. 本地存档 / 导出导入 ──────────────────────────────────────────────
+console.log('\n[28] 本地存档');
+{
+  // 先造点数据：命名 + 自定义反应 + 元素默认同位素
+  S.nameSubstance('Xe', '存档测试气体');
+  const ruleRes = S.createCustomRule('C + H2', 'CH2', ['catalyst'], true);
+  check('自定义反应写入成功', ruleRes.ok, ruleRes.error);
+  st.defaultN.C = 7;
+  S.persist();
+
+  const raw = JSON.parse(store.get('chem-sandbox-v1') || '{}');
+  check('存档带版本号与时间', raw.app === 'chem-balls-sandbox' && raw.version >= 2 && !!raw.savedAt,
+    raw.app + '/' + raw.version);
+  check('存档包含命名', raw.names && raw.names.Xe === '存档测试气体', JSON.stringify(raw.names && raw.names.Xe));
+  check('存档包含自定义反应', Array.isArray(raw.customRules) && raw.customRules.length === 1, raw.customRules && raw.customRules.length);
+  check('存档包含默认同位素', raw.defaultN && raw.defaultN.C === 7, JSON.stringify(raw.defaultN && raw.defaultN.C));
+  check('存档包含物质库与设置', Array.isArray(raw.library) && raw.settings && raw.settings.metathesis === true);
+
+  const dump = S.exportSaveData();
+  check('导出数据可序列化', typeof JSON.stringify(dump) === 'string' && dump.customRules.length === 1);
+
+  // 清掉内存里的数据，再用导出的存档恢复
+  st.names = {};
+  st.customRules = [];
+  st.defaultN = {};
+  const res = S.applySaveData(dump);
+  check('导入返回成功', res.ok === true, JSON.stringify(res));
+  check('导入恢复命名', S.nameOf('Xe') === '存档测试气体', S.nameOf('Xe'));
+  check('导入恢复自定义反应', st.customRules.length === 1, st.customRules.length);
+  check('导入恢复默认同位素', st.defaultN.C === 7, st.defaultN.C);
+
+  check('空数据返回失败', S.applySaveData(null).ok === false);
+
+  // 清空存档
+  S.resetSave();
+  check('清空后自定义反应归零', st.customRules.length === 0, st.customRules.length);
+  check('清空后命名归零', Object.keys(st.names).length === 0, Object.keys(st.names).length);
+  check('清空后存档已删除', !store.has('chem-sandbox-v1'));
+  st.defaultN.C = 6;
+}
+
 console.log('\n' + (failures ? '❌ ' + failures + ' 项失败' : '✅ 全部通过'));
 process.exit(failures ? 1 : 0);
